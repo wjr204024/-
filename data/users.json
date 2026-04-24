@@ -1,0 +1,101 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "saved_at": "2026-04-22 19:55:34",
+    "user_count": 11,
+    "primary_store": "mysql",
+    "file_role": "backup_cache",
+    "contains_demo_private_keys": false
+  },
+  "users": {
+    "168511d4e5fdde2c4438e02bbeffbc3c719cb8007e6b26b1f9888144997ec963d58b4914f1732036eb5d2de94bae5cd6ea6e659094ac09857a89cf815699f67a": {
+      "name": "齐老师",
+      "role": "teacher",
+      "public_key": "168511d4e5fdde2c4438e02bbeffbc3c719cb8007e6b26b1f9888144997ec963d58b4914f1732036eb5d2de94bae5cd6ea6e659094ac09857a89cf815699f67a",
+      "student_id": null,
+      "teacher_public_key": null,
+      "created_at": 1769408480.0
+    },
+    "cb224ee92d6c1f9a7294b32a8adc7867a52276df174bf6c81f84e56d7d7536f7153aee953dda4a28472618e635b14e238d14f0c0ba2070b29a4849b1550f6c07": {
+      "name": "王同学",
+      "role": "student",
+      "public_key": "cb224ee92d6c1f9a7294b32a8adc7867a52276df174bf6c81f84e56d7d7536f7153aee953dda4a28472618e635b14e238d14f0c0ba2070b29a4849b1550f6c07",
+      "student_id": "2024001",
+      "teacher_public_key": "168511d4e5fdde2c4438e02bbeffbc3c719cb8007e6b26b1f9888144997ec963d58b4914f1732036eb5d2de94bae5cd6ea6e659094ac09857a89cf815699f67a",
+      "created_at": 1769408480.0
+    },
+    "5c9dc5d496dfada1a8ae7ce97178d48533bb17e165416f64171cc064f59c0b5fe2c149d2d7a3771ba5368c6042c1aa9ee3a1c0306512a4589cc33a270af1095d": {
+      "name": "李同学",
+      "role": "student",
+      "public_key": "5c9dc5d496dfada1a8ae7ce97178d48533bb17e165416f64171cc064f59c0b5fe2c149d2d7a3771ba5368c6042c1aa9ee3a1c0306512a4589cc33a270af1095d",
+      "student_id": "2024002",
+      "teacher_public_key": "168511d4e5fdde2c4438e02bbeffbc3c719cb8007e6b26b1f9888144997ec963d58b4914f1732036eb5d2de94bae5cd6ea6e659094ac09857a89cf815699f67a",
+      "created_at": 1769408480.0
+    },
+    "1eae0ebe800f8d12949e636886963c33987710779dde5033587554cb8eb0d5a306462849dae0771e19462b4b4c9c63480c7b7d36254b64b55522393401cfa8d7": {
+      "name": "系统管理员",
+      "role": "admin",
+      "public_key": "1eae0ebe800f8d12949e636886963c33987710779dde5033587554cb8eb0d5a306462849dae0771e19462b4b4c9c63480c7b7d36254b64b55522393401cfa8d7",
+      "student_id": null,
+      "teacher_public_key": null,
+      "created_at": 1769408480.0
+    },
+    "4557213280c7815a28e2b6e8fbdbde101b5df437edc2b1140167aa8e22a57ef3ea146666f41cedb9a318251358e9830fbf2ff9bd046e9dd08e19579b5e32a0ce": {
+      "name": "张三",
+      "role": "student",
+      "public_key": "4557213280c7815a28e2b6e8fbdbde101b5df437edc2b1140167aa8e22a57ef3ea146666f41cedb9a318251358e9830fbf2ff9bd046e9dd08e19579b5e32a0ce",
+      "student_id": "stu01",
+      "teacher_public_key": "168511d4e5fdde2c4438e02bbeffbc3c719cb8007e6b26b1f9888144997ec963d58b4914f1732036eb5d2de94bae5cd6ea6e659094ac09857a89cf815699f67a",
+      "created_at": 1769409261.0
+    },
+    "33797e584a78b689ca9766071deeccf20abe00f6dc67e1f2d0dc52410ffb60e2834d13f1dd829e66baeb48e3643a89f4b7eaec0e4d949c7ab61b30534f8f8467": {
+      "name": "111",
+      "role": "student",
+      "public_key": "33797e584a78b689ca9766071deeccf20abe00f6dc67e1f2d0dc52410ffb60e2834d13f1dd829e66baeb48e3643a89f4b7eaec0e4d949c7ab61b30534f8f8467",
+      "student_id": "123456",
+      "teacher_public_key": "168511d4e5fdde2c4438e02bbeffbc3c719cb8007e6b26b1f9888144997ec963d58b4914f1732036eb5d2de94bae5cd6ea6e659094ac09857a89cf815699f67a",
+      "created_at": 1772850189.0
+    },
+    "4aab31de893fb13797d16524d27a7b0385bb74c1d3bd725d65126d5886cbb6985232b43b2df3f88ee19070e4eb2f00970f23223553b204b3a2d4c579ea4080e6": {
+      "name": "yinluqi",
+      "role": "student",
+      "public_key": "4aab31de893fb13797d16524d27a7b0385bb74c1d3bd725d65126d5886cbb6985232b43b2df3f88ee19070e4eb2f00970f23223553b204b3a2d4c579ea4080e6",
+      "student_id": "20221204034",
+      "teacher_public_key": "168511d4e5fdde2c4438e02bbeffbc3c719cb8007e6b26b1f9888144997ec963d58b4914f1732036eb5d2de94bae5cd6ea6e659094ac09857a89cf815699f67a",
+      "created_at": 1772850415.0
+    },
+    "14c64c2a8b79bdc560d04ac708829c7d3f608a305507d4bf8bc1d45920dad509fa130c301b9114ca8f111c3de05f009a63908f71e8c0d007f00412bb98ee77d7": {
+      "name": "yaoyao",
+      "role": "student",
+      "public_key": "14c64c2a8b79bdc560d04ac708829c7d3f608a305507d4bf8bc1d45920dad509fa130c301b9114ca8f111c3de05f009a63908f71e8c0d007f00412bb98ee77d7",
+      "student_id": "2022",
+      "teacher_public_key": "168511d4e5fdde2c4438e02bbeffbc3c719cb8007e6b26b1f9888144997ec963d58b4914f1732036eb5d2de94bae5cd6ea6e659094ac09857a89cf815699f67a",
+      "created_at": 1774268223.0
+    },
+    "763621a2cfdf0a11eb5c37f4ac7d2bbfc7056ce3f815fc7deda7f8b087221b78981865d73ea18f0d3e594133fad872f4fb5672029ed8de3844fa3ba3b179b4cb": {
+      "name": "linqianyu",
+      "role": "student",
+      "public_key": "763621a2cfdf0a11eb5c37f4ac7d2bbfc7056ce3f815fc7deda7f8b087221b78981865d73ea18f0d3e594133fad872f4fb5672029ed8de3844fa3ba3b179b4cb",
+      "student_id": "20221204000",
+      "teacher_public_key": "168511d4e5fdde2c4438e02bbeffbc3c719cb8007e6b26b1f9888144997ec963d58b4914f1732036eb5d2de94bae5cd6ea6e659094ac09857a89cf815699f67a",
+      "created_at": 1775646157.0
+    },
+    "1b31f0f8b446849222345b398163e66a007e40d8f0bcc89e8d9707dff3d79a68119681e79a61cbde308bc0565e316768a99b3bd7ba593653e8b5c7fac4acaaf6": {
+      "name": "曹",
+      "role": "teacher",
+      "public_key": "1b31f0f8b446849222345b398163e66a007e40d8f0bcc89e8d9707dff3d79a68119681e79a61cbde308bc0565e316768a99b3bd7ba593653e8b5c7fac4acaaf6",
+      "student_id": null,
+      "teacher_public_key": null,
+      "created_at": 1776842197.0
+    },
+    "cb620122df3636eaad930ad95814414c266a7facba90ec6c9c11c12b3952f5d93292d1637625ff924c2e080e777d4c55811a26582647857070e41a634d81351a": {
+      "name": "曹丕",
+      "role": "student",
+      "public_key": "cb620122df3636eaad930ad95814414c266a7facba90ec6c9c11c12b3952f5d93292d1637625ff924c2e080e777d4c55811a26582647857070e41a634d81351a",
+      "student_id": "90909090909",
+      "teacher_public_key": "1b31f0f8b446849222345b398163e66a007e40d8f0bcc89e8d9707dff3d79a68119681e79a61cbde308bc0565e316768a99b3bd7ba593653e8b5c7fac4acaaf6",
+      "created_at": 1776842235.0
+    }
+  },
+  "demo_private_keys": {}
+}

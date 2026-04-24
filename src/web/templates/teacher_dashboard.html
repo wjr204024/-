@@ -1,0 +1,507 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="panel">
+    <h1 class="page-title">教师工作台</h1>
+    <p class="page-subtitle">按学生维度查看考勤、请假、科研成果版本和全过程操作日志，并直接完成审批。</p>
+</div>
+
+{% if pending_summary.total > 0 %}
+<div class="notice-banner notice-urgent" data-teacher-pending-banner>
+    <div class="notice-head">
+        <div>
+            <div class="notice-title">待审批提醒</div>
+            <div class="notice-text">当前共有 {{ pending_summary.total }} 条申请等待处理，其中请假 {{ pending_summary.total_pending_leave }} 条，科研成果 {{ pending_summary.total_pending_research }} 条。点击“去处理”后会跳到对应位置，并清除这条提醒。</div>
+        </div>
+        <span class="notice-badge" data-teacher-pending-badge>{{ pending_summary.students|length }} 条提醒</span>
+    </div>
+    <div class="notice-list notice-list-scroll">
+        {% for item in pending_summary.students %}
+        <div
+            class="notice-item notice-item-action js-teacher-pending-item"
+            data-reminder-id="{{ item.reminder_id }}"
+            data-focus-target="{% if item.pending_leave_count %}teacher-student-{{ item.student_id }}-leave{% elif item.pending_research_count %}teacher-student-{{ item.student_id }}-research{% else %}teacher-student-{{ item.student_id }}{% endif %}"
+            data-open-targets="teacher-student-{{ item.student_id }}{% if item.pending_leave_count %},teacher-student-{{ item.student_id }}-leave{% endif %}{% if item.pending_research_count %},teacher-student-{{ item.student_id }}-research{% endif %}"
+        >
+            <div class="notice-item-main">
+                <strong>{{ item.student_name }}（{{ item.student_id }}）</strong>
+                <div class="notice-item-meta">
+                    {% if item.pending_leave_count %}
+                    请假 {{ item.pending_leave_count }} 条
+                    {% endif %}
+                    {% if item.pending_research_count %}
+                    科研 {{ item.pending_research_count }} 条
+                    {% endif %}
+                </div>
+            </div>
+            <button type="button" class="btn btn-primary notice-item-btn js-teacher-pending-handle">去处理</button>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% else %}
+<div class="notice-banner notice-calm">
+    <div class="notice-title">审批状态正常</div>
+    <div class="notice-text">当前没有待你处理的请假或成果审批。</div>
+</div>
+{% endif %}
+
+<div class="panel">
+    <h2>记录筛选</h2>
+    <form method="GET" action="{{ auth_url('main.teacher_dashboard') }}" class="row">
+        <input type="hidden" name="auth_token" value="{{ current_auth_token }}">
+        <input type="text" name="student" value="{{ search_student }}" placeholder="学生姓名或学号" style="max-width: 220px;">
+        <div class="picker-shell picker-shell-date" style="max-width: 190px;">
+            <input type="date" name="date" value="{{ search_date|date_input }}" class="picker-native" data-picker-mode="date">
+            <div class="picker-display{% if not search_date %} is-empty{% endif %}" data-empty-text="请选择日期">
+                {{ search_date|date_display if search_date else '请选择日期' }}
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">筛选</button>
+        {% if search_student or search_date %}
+        <a href="{{ auth_url('main.teacher_dashboard') }}" class="btn">重置</a>
+        {% endif %}
+    </form>
+</div>
+
+<div class="stack">
+    {% if student_groups %}
+        {% for group in student_groups %}
+        <div class="panel student-module">
+            <details id="teacher-student-{{ group.student_id }}">
+                <summary class="details-summary student-summary">
+                    <span>{{ group.student_name }}（{{ group.student_id }}）</span>
+                    <span class="summary-line">
+                        有效考勤 {{ group.valid_attendance_count }} 次 / 待审批请假 {{ group.pending_leave_count }} 条 / 待审批文件 {{ group.pending_research_count }} 条
+                    </span>
+                </summary>
+
+                <div class="student-module-body">
+                                        <details id="teacher-student-{{ group.student_id }}-attendance" class="student-section subdetails">
+                        <summary class="subdetails-summary">
+                            <span>考勤记录</span>
+                            <span class="summary-line">有效 {{ group.valid_attendance_count }} 次{% if group.attendance_total %}，共 {{ group.attendance_total }} 条{% endif %}</span>
+                        </summary>
+                        <div class="subdetails-body">
+                            {% if group.attendance %}
+                            <div class="row" style="margin-bottom: 0.75rem; justify-content: flex-end;">
+                                <a href="{{ auth_url('main.export_attendance', student_id=group.student_id, date=search_date) }}" class="btn">导出 CSV</a>
+                            </div>
+                            <div class="table-wrap scroll-area compact-scroll-area">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>操作</th>
+                                            <th>时间</th>
+                                            <th>时长</th>
+                                            <th>审计状态</th>
+                                            <th>编辑</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for tx in group.attendance %}
+                                        <tr>
+                                            <td>
+                                                {% if tx.data.action == 'CHECK_IN' %}
+                                                <span class="status-tag success">签到</span>
+                                                {% else %}
+                                                <span class="status-tag danger">签退</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ tx.data.readable_time|datetime_display }}</td>
+                                            <td>{{ tx.data.duration_readable if tx.data.duration_readable else '-' }}</td>
+                                            <td>
+                                                {% if tx.data.is_modified %}
+                                                <span class="summary-line">修改人：{{ tx.data.modified_by or '-' }}</span>
+                                                <div class="summary-line">{{ tx.data.modified_time|datetime_display if tx.data.modified_time else '-' }}</div>
+                                                {% else %}
+                                                <span class="summary-line">原始记录</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="action-cell">
+                                                <form action="{{ auth_url('main.modify_attendance_record', record_id=tx.data.record_id) }}" method="POST" class="stack-tight">
+                                                    <select name="action_type">
+                                                        <option value="CHECK_IN" {% if tx.data.action == 'CHECK_IN' %}selected{% endif %}>签到</option>
+                                                        <option value="CHECK_OUT" {% if tx.data.action == 'CHECK_OUT' %}selected{% endif %}>签退</option>
+                                                    </select>
+                                                    <input type="datetime-local" name="readable_time" value="{{ tx.data.readable_time|datetime_input }}" required>
+                                                    <input type="text" name="comment" placeholder="修改原因">
+                                                    <button type="submit" class="btn">保存</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <details id="teacher-student-{{ group.student_id }}-attendance-logs" class="student-section subdetails" style="margin-top: 0.75rem;">
+                                <summary class="subdetails-summary">
+                                    <span>考勤审计日志</span>
+                                    <span class="summary-line">{{ attendance_logs_map.get(group.student_id, [])|length }} 条</span>
+                                </summary>
+                                <div class="subdetails-body">
+                                    {% set attendance_logs = attendance_logs_map.get(group.student_id, []) %}
+                                    {% if attendance_logs %}
+                                    <div class="scroll-area compact-scroll-area">
+                                        <div class="stack-tight">
+                                            {% for log in attendance_logs %}
+                                            <div class="activity-log-card">
+                                                <div class="row" style="justify-content: space-between;">
+                                                    <strong>
+                                                        {% if log.data.operation == 'MODIFY' %}
+                                                        修改
+                                                        {% elif log.data.operation == 'EXPORT' %}
+                                                        导出
+                                                        {% else %}
+                                                        {{ log.data.operation }}
+                                                        {% endif %}
+                                                    </strong>
+                                                    <span class="summary-line">{{ log.data.readable_time|datetime_display }}</span>
+                                                </div>
+                                                <div class="summary-line">操作人：{{ log.data.actor_name }}（{{ log.data.actor_role|role_label }}）</div>
+                                                {% if log.data.record_id %}
+                                                <div class="summary-line">记录编号：<span class="mono">{{ log.data.record_id }}</span></div>
+                                                {% endif %}
+                                                <div class="summary-line">说明：{{ log.data.detail or '-' }}</div>
+                                            </div>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                    {% else %}
+                                    <p class="empty-state">暂无考勤审计日志。</p>
+                                    {% endif %}
+                                </div>
+                            </details>
+                            {% else %}
+                            <p class="empty-state">暂无考勤记录。</p>
+                            {% endif %}
+                        </div>
+                    </details>
+
+                    <details id="teacher-student-{{ group.student_id }}-leave" class="student-section subdetails" open>
+                        <summary class="subdetails-summary">
+                            <span>请假记录</span>
+                            <span class="summary-line">待审批 {{ group.pending_leave_count }} 条{% if group.leave_total %}，共 {{ group.leave_total }} 条{% endif %}</span>
+                        </summary>
+                        <div class="subdetails-body">
+                            {% if group.leaves %}
+                            <div class="table-wrap scroll-area">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>开始时间</th>
+                                            <th>结束时间</th>
+                                            <th>原因</th>
+                                            <th>状态</th>
+                                            <th>审批人</th>
+                                            <th>审批时间</th>
+                                            <th>提交时间</th>
+                                            <th>操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for tx in group.leaves %}
+                                        <tr>
+                                            <td>{{ tx.data.start_time|datetime_display }}</td>
+                                            <td>{{ tx.data.end_time|datetime_display }}</td>
+                                            <td>{{ tx.data.reason }}</td>
+                                            <td>
+                                                {% if tx.data.status == 'APPROVED' %}
+                                                <span class="status-tag success">已同意</span>
+                                                {% elif tx.data.status == 'REJECTED' %}
+                                                <span class="status-tag danger">已拒绝</span>
+                                                {% else %}
+                                                <span class="status-tag neutral">待审批</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ tx.data.approver or '-' }}</td>
+                                            <td>{{ tx.data.approval_time|datetime_display if tx.data.approval_time else '-' }}</td>
+                                            <td>{{ tx.data.readable_time|datetime_display }}</td>
+                                            <td class="action-cell">
+                                                {% if tx.data.status == 'PENDING' %}
+                                                <form action="{{ auth_url('main.approve_leave', leave_id=tx.data.leave_id) }}" method="POST" class="stack-tight">
+                                                    <input type="text" name="comment" placeholder="审批意见（可选）">
+                                                    <div class="row">
+                                                        <button type="submit" name="action" value="approve" class="btn btn-success">同意</button>
+                                                        <button type="submit" name="action" value="reject" class="btn btn-danger">拒绝</button>
+                                                    </div>
+                                                </form>
+                                                {% else %}
+                                                <span class="summary-line">{{ tx.data.approval_comment or '-' }}</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                            <p class="empty-state">暂无请假记录。</p>
+                            {% endif %}
+                        </div>
+                    </details>
+
+                    <details id="teacher-student-{{ group.student_id }}-research" class="student-section subdetails">
+                        <summary class="subdetails-summary">
+                            <span>科研成果记录</span>
+                            <span class="summary-line">待审批 {{ group.pending_research_count }} 条{% if group.research_total %}，共 {{ group.research_total }} 条{% endif %}</span>
+                        </summary>
+                        <div class="subdetails-body">
+                            {% if group.research %}
+                            <div class="stack-tight">
+                                {% for tx in group.research %}
+                                <details id="teacher-research-{{ tx.data.file_hash[:12] }}" class="student-section subdetails" {% if loop.first %}open{% endif %}>
+                                    <summary class="subdetails-summary">
+                                        <span>{{ tx.data.file_name }} / v{{ tx.data.version }}</span>
+                                        <span class="summary-line">
+                                            {{ tx.data.readable_time|datetime_display }} / {{ (tx.data.file_size / 1024)|round(1) }} KB /
+                                            {{ tx.data.status }}
+                                        </span>
+                                    </summary>
+                                    <div class="subdetails-body stack-tight">
+                                        <div class="summary-line">文件哈希：<span class="mono">{{ tx.data.file_hash }}</span></div>
+                                        <div class="row">
+                                            <a href="{{ auth_url('main.download_research_file', file_hash=tx.data.file_hash) }}" class="btn">下载</a>
+                                        </div>
+                                        {% if tx.data.status == 'PENDING' %}
+                                        <form action="{{ auth_url('main.approve_file', file_hash=tx.data.file_hash) }}" method="POST" class="stack-tight">
+                                            <input type="text" name="comment" placeholder="审批意见（可选）">
+                                            <div class="row">
+                                                <button type="submit" name="action" value="approve" class="btn btn-success">通过</button>
+                                                <button type="submit" name="action" value="reject" class="btn btn-danger">拒绝</button>
+                                            </div>
+                                        </form>
+                                        {% else %}
+                                        <div class="summary-line">审批意见：{{ tx.data.comment or '-' }}</div>
+                                        {% endif %}
+
+                                        <details id="teacher-log-{{ tx.data.file_hash[:12] }}" class="student-section subdetails">
+                                            <summary class="subdetails-summary">
+                                                <span>操作日志</span>
+                                                <span class="summary-line">{{ research_logs_map.get(tx.data.file_hash, [])|length }} 条</span>
+                                            </summary>
+                                            <div class="subdetails-body">
+                                                {% set logs = research_logs_map.get(tx.data.file_hash, []) %}
+                                                {% if logs %}
+                                                <div class="scroll-area compact-scroll-area">
+                                                    <div class="stack-tight">
+                                                        {% for log in logs %}
+                                                        <div class="activity-log-card">
+                                                            <div class="row" style="justify-content: space-between;">
+                                                                <strong>{{ log.data.operation }}</strong>
+                                                                <span class="summary-line">{{ log.data.readable_time|datetime_display }}</span>
+                                                            </div>
+                                                            <div class="summary-line">操作人：{{ log.data.actor_name }}（{{ log.data.actor_role|role_label }}）</div>
+                                                            <div class="summary-line">目标对象：{{ log.data.target_name or '-' }}</div>
+                                                            <div class="summary-line">说明：{{ log.data.detail or '-' }}</div>
+                                                        </div>
+                                                        {% endfor %}
+                                                    </div>
+                                                </div>
+                                                {% else %}
+                                                <p class="empty-state">暂无操作日志。</p>
+                                                {% endif %}
+                                            </div>
+                                        </details>
+                                    </div>
+                                </details>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <p class="empty-state">暂无科研成果记录。</p>
+                            {% endif %}
+                        </div>
+                    </details>
+                </div>
+            </details>
+        </div>
+        {% endfor %}
+    {% else %}
+    <div class="panel">
+        <p class="empty-state">当前没有符合条件的学生记录。</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function formatPickerText(value, mode) {
+    if (!value) {
+        return '';
+    }
+
+    const normalized = value.replace('T', ' ');
+    const parts = normalized.split(' ');
+    const dateParts = parts[0].split('-');
+    if (dateParts.length !== 3) {
+        return normalized;
+    }
+
+    const dateText = dateParts[0] + '年' + dateParts[1] + '月' + dateParts[2] + '日';
+    if (mode === 'date' || parts.length !== 2) {
+        return dateText;
+    }
+    return dateText + ' ' + parts[1];
+}
+
+function syncPickerDisplay(input) {
+    const shell = input.closest('.picker-shell');
+    if (!shell) {
+        return;
+    }
+
+    const display = shell.querySelector('.picker-display');
+    if (!display) {
+        return;
+    }
+
+    const pickerMode = input.dataset.pickerMode || 'datetime';
+    display.textContent = input.value
+        ? formatPickerText(input.value, pickerMode)
+        : display.dataset.emptyText;
+    display.classList.toggle('is-empty', !input.value);
+}
+
+document.querySelectorAll('details[id]').forEach(function(d) {
+    var saved = localStorage.getItem(d.id);
+    if (saved === 'true') {
+        d.setAttribute('open', '');
+    } else if (saved === 'false') {
+        d.removeAttribute('open');
+    }
+    d.addEventListener('toggle', function() {
+        localStorage.setItem(d.id, d.open);
+    });
+});
+
+document.querySelectorAll('.picker-native').forEach(function(input) {
+    syncPickerDisplay(input);
+    input.addEventListener('input', function() {
+        syncPickerDisplay(input);
+    });
+    input.addEventListener('change', function() {
+        syncPickerDisplay(input);
+    });
+});
+
+const teacherPendingStorageKey = 'teacher-pending-dismissed:' + {{ current_user.get('public_key')|tojson }};
+
+function loadDismissedTeacherPendingIds() {
+    try {
+        const raw = localStorage.getItem(teacherPendingStorageKey);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch (error) {
+        return new Set();
+    }
+}
+
+function saveDismissedTeacherPendingIds(ids) {
+    localStorage.setItem(teacherPendingStorageKey, JSON.stringify(Array.from(ids)));
+}
+
+function expandTeacherPendingTarget(target) {
+    if (!target) {
+        return;
+    }
+
+    if (target.tagName && target.tagName.toLowerCase() === 'details') {
+        target.open = true;
+    }
+
+    let parent = target.parentElement;
+    while (parent) {
+        if (parent.tagName && parent.tagName.toLowerCase() === 'details') {
+            parent.open = true;
+        }
+        parent = parent.parentElement;
+    }
+}
+
+function focusTeacherPendingTarget(targetId) {
+    if (!targetId) {
+        return false;
+    }
+
+    const target = document.getElementById(targetId);
+    if (!target) {
+        return false;
+    }
+
+    expandTeacherPendingTarget(target);
+    target.classList.remove('review-focus-target');
+    void target.offsetWidth;
+    target.classList.add('review-focus-target');
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(function() {
+        target.classList.remove('review-focus-target');
+    }, 2200);
+    return true;
+}
+
+function updateTeacherPendingBannerState() {
+    const banner = document.querySelector('[data-teacher-pending-banner]');
+    if (!banner) {
+        return;
+    }
+
+    const items = Array.from(banner.querySelectorAll('.js-teacher-pending-item'));
+    const visibleItems = items.filter(function(item) {
+        return !item.hidden;
+    });
+
+    const badge = banner.querySelector('[data-teacher-pending-badge]');
+    if (badge) {
+        badge.textContent = visibleItems.length + ' 条提醒';
+    }
+
+    banner.hidden = visibleItems.length === 0;
+}
+
+const dismissedTeacherPendingIds = loadDismissedTeacherPendingIds();
+
+document.querySelectorAll('.js-teacher-pending-item').forEach(function(item) {
+    if (dismissedTeacherPendingIds.has(item.dataset.reminderId)) {
+        item.hidden = true;
+    }
+});
+
+document.querySelectorAll('.js-teacher-pending-handle').forEach(function(button) {
+    button.addEventListener('click', function() {
+        const item = button.closest('.js-teacher-pending-item');
+        if (!item) {
+            return;
+        }
+
+        const reminderId = item.dataset.reminderId;
+        if (reminderId) {
+            dismissedTeacherPendingIds.add(reminderId);
+            saveDismissedTeacherPendingIds(dismissedTeacherPendingIds);
+        }
+
+        item.hidden = true;
+        updateTeacherPendingBannerState();
+
+        const openTargets = (item.dataset.openTargets || '')
+            .split(',')
+            .map(function(value) { return value.trim(); })
+            .filter(Boolean);
+
+        openTargets.forEach(function(targetId) {
+            const target = document.getElementById(targetId);
+            if (target) {
+                expandTeacherPendingTarget(target);
+            }
+        });
+
+        if (!focusTeacherPendingTarget(item.dataset.focusTarget) && openTargets.length) {
+            focusTeacherPendingTarget(openTargets[openTargets.length - 1]);
+        }
+    });
+});
+
+updateTeacherPendingBannerState();
+</script>
+{% endblock %}

@@ -1,0 +1,699 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="panel">
+    <h1 class="page-title">学生工作台</h1>
+    <p class="page-subtitle">当前用户：{{ current_user.get('name') }}。这里可以查看考勤、请假、科研成果版本和全过程操作日志。</p>
+
+    <div class="row" style="margin-top: 1rem; align-items: stretch;">
+        <div style="flex: 1 1 320px;">
+            <div class="key-box" style="height: 100%;">
+                <div id="clock-container" style="text-align: center;">
+                    <div id="time" style="font-size: 2.1rem; font-weight: 700; line-height: 1.2;">--:--</div>
+                    <div id="date" class="muted" style="margin-top: 0.25rem;">----</div>
+                </div>
+            </div>
+        </div>
+
+        <div style="flex: 1 1 320px;">
+            <div class="stats-grid">
+                <div class="metric">
+                    <div class="metric-value">{{ today_stats.checkin }}</div>
+                    <div class="metric-label">今日签到次数</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-value">{{ today_stats.completed }}</div>
+                    <div class="metric-label">今日有效次数</div>
+                </div>
+                <div class="metric">
+                    <div class="metric-value">{{ attendance_state.current_label }}</div>
+                    <div class="metric-label">当前状态</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <p class="summary-line" style="margin-top: 1rem;">当前提示：{{ attendance_state.message }}</p>
+
+    <div class="row" style="margin-top: 1rem;">
+        <form action="{{ auth_url('main.clock_in') }}" method="POST" data-attendance-form>
+            {% if attendance_state.can_check_in %}
+            <button type="submit" class="btn btn-primary">签到打卡</button>
+            {% else %}
+            <button type="button" class="btn" disabled>请先签退</button>
+            {% endif %}
+        </form>
+        <form action="{{ auth_url('main.clock_out') }}" method="POST" data-attendance-form>
+            {% if attendance_state.can_check_out %}
+            <button type="submit" class="btn btn-danger">签退离开</button>
+            {% else %}
+            <button type="button" class="btn" disabled>暂无可签退记录</button>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+{% if review_summary.pending_total > 0 %}
+<div class="notice-banner notice-urgent">
+    <div class="notice-head">
+        <div>
+            <div class="notice-title">申请处理提醒</div>
+            <div class="notice-text">你当前还有 {{ review_summary.pending_total }} 条申请正在等待教师处理，其中请假 {{ review_summary.pending_leave_count }} 条，科研成果 {{ review_summary.pending_research_count }} 条。</div>
+        </div>
+        <span class="notice-badge">处理中</span>
+    </div>
+</div>
+{% endif %}
+
+{% if review_summary.recent_updates %}
+<div class="notice-banner notice-info-strong" data-review-banner>
+    <div class="notice-head">
+        <div>
+            <div class="notice-title">最新审批结果</div>
+            <div class="notice-text">以下是你最近收到的审批反馈。点击“去处理”后会跳到对应位置，并清除这条提醒。</div>
+        </div>
+        <span class="notice-badge" data-review-badge>{{ review_summary.recent_updates|length }} 条更新</span>
+    </div>
+    <div class="notice-list notice-list-scroll">
+        {% for item in review_summary.recent_updates %}
+        <div
+            class="notice-item notice-item-action js-review-item"
+            data-reminder-id="{{ item.reminder_id }}"
+            data-focus-target="{{ item.focus_target }}"
+            data-open-targets="{{ item.open_targets|join(',') }}"
+        >
+            <div class="notice-item-main">
+                <div class="row" style="justify-content: space-between; align-items: center; gap: 0.75rem;">
+                    <strong>{{ item.title }}</strong>
+                    {% if item.status == 'APPROVED' %}
+                    <span class="status-tag success">已通过</span>
+                    {% else %}
+                    <span class="status-tag danger">已驳回</span>
+                    {% endif %}
+                </div>
+                <div class="notice-item-meta">
+                    {% if item.approver %} 审批人：{{ item.approver }}。{% endif %}
+                    {% if item.time %} 时间：{{ item.time|datetime_display }}。{% endif %}
+                    {% if item.detail %} 说明：{{ item.detail }}{% endif %}
+                </div>
+            </div>
+            <button type="button" class="btn btn-primary notice-item-btn js-review-handle">去处理</button>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<div class="panel">
+    <h2>记录筛选</h2>
+    <form method="GET" action="{{ auth_url('main.student_dashboard') }}" class="row">
+        <input type="hidden" name="auth_token" value="{{ current_auth_token }}">
+        <div class="picker-shell picker-shell-date" style="max-width: 200px;">
+            <input type="date" name="date" value="{{ date_filter|date_input }}" class="picker-native" data-picker-mode="date">
+            <div class="picker-display{% if not date_filter %} is-empty{% endif %}" data-empty-text="请选择日期">
+                {{ date_filter|date_display if date_filter else '请选择日期' }}
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">筛选</button>
+        {% if date_filter %}
+        <a href="{{ auth_url('main.student_dashboard') }}" class="btn">重置</a>
+        {% endif %}
+    </form>
+</div>
+
+<div class="panel">
+    <details id="attendance-details" open>
+        <summary class="details-summary">考勤记录（{{ attendance|length }} 条）</summary>
+        <div style="margin-top: 0.6rem;">
+            {% if attendance %}
+            <div class="table-wrap scroll-area">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>操作</th>
+                            <th>记录时间</th>
+                            <th>在实验室时长</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tx in attendance|reverse %}
+                        <tr id="leave-record-{{ tx.data.leave_id }}">
+                            <td>
+                                {% if tx.data.action == 'CHECK_IN' %}
+                                <span class="status-tag success">签到</span>
+                                {% else %}
+                                <span class="status-tag danger">签退</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ tx.data.readable_time|datetime_display }}</td>
+                            <td>{{ tx.data.duration_readable if tx.data.duration_readable else '-' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty-state">暂无考勤记录。</p>
+            {% endif %}
+        </div>
+    </details>
+</div>
+
+<details id="leave-form-details" class="panel collapsible-panel" open>
+    <summary class="details-summary collapsible-summary">
+        <span class="collapsible-title">请假申请</span>
+    </summary>
+    <div class="collapsible-content">
+        <div class="collapsible-inner">
+            <form action="{{ auth_url('main.submit_leave') }}" method="POST" class="row" style="align-items: flex-start;">
+                <div style="flex: 1 1 240px;">
+                    <label for="start_time">开始时间</label>
+                    <div class="picker-shell">
+                        <input type="datetime-local" id="start_time" name="start_time" class="picker-native" step="60" required>
+                        <div class="picker-display" data-empty-text="请选择开始时间">请选择开始时间</div>
+                    </div>
+                </div>
+                <div style="flex: 1 1 240px;">
+                    <label for="end_time">结束时间</label>
+                    <div class="picker-shell">
+                        <input type="datetime-local" id="end_time" name="end_time" class="picker-native" step="60" required>
+                        <div class="picker-display" data-empty-text="请选择结束时间">请选择结束时间</div>
+                    </div>
+                </div>
+                <div style="flex: 1 1 260px;">
+                    <label for="reason">请假原因</label>
+                    <input type="text" id="reason" name="reason" required placeholder="请输入请假原因">
+                </div>
+                <div style="align-self: flex-end;">
+                    <button type="submit" class="btn btn-success">提交请假</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</details>
+
+<div class="panel">
+    <details id="leave-details" open>
+        <summary class="details-summary">请假记录（{{ leaves|length }} 条）</summary>
+        <div style="margin-top: 0.6rem;">
+            {% if leaves %}
+            <div class="table-wrap scroll-area">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>开始时间</th>
+                            <th>结束时间</th>
+                            <th>原因</th>
+                            <th>状态</th>
+                            <th>审批人</th>
+                            <th>审批时间</th>
+                            <th>提交时间</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tx in leaves|reverse %}
+                        <tr>
+                            <td>{{ tx.data.start_time|datetime_display }}</td>
+                            <td>{{ tx.data.end_time|datetime_display }}</td>
+                            <td>{{ tx.data.reason }}</td>
+                            <td>
+                                {% if tx.data.status == 'APPROVED' %}
+                                <span class="status-tag success">已同意</span>
+                                {% elif tx.data.status == 'REJECTED' %}
+                                <span class="status-tag danger">已拒绝</span>
+                                {% else %}
+                                <span class="status-tag neutral">待审批</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ tx.data.approver or '-' }}</td>
+                            <td>{{ tx.data.approval_time|datetime_display if tx.data.approval_time else '-' }}</td>
+                            <td>{{ tx.data.readable_time|datetime_display }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty-state">暂无请假记录。</p>
+            {% endif %}
+        </div>
+    </details>
+</div>
+
+<details id="research-upload-details" class="panel collapsible-panel" open>
+    <summary class="details-summary collapsible-summary">
+        <span class="collapsible-title">上传科研成果</span>
+    </summary>
+    <div class="collapsible-content">
+        <div class="collapsible-inner">
+<form action="{{ auth_url('main.upload_file') }}" method="POST" enctype="multipart/form-data">
+                <div class="form-group">
+                    <input type="file" name="file" required>
+                </div>
+                
+                <button type="submit" class="btn btn-success">上传文件</button>
+            </form>
+        </div>
+    </div>
+</details>
+
+<div class="panel">
+    <details id="research-details" open>
+        <summary class="details-summary">我的科研成果（{{ research_records|length }} 条）</summary>
+        <div style="margin-top: 0.6rem;">
+            {% if research_records %}
+            <div class="stack">
+                {% for tx in research_records %}
+                <details id="research-file-{{ tx.data.file_hash[:12] }}" class="student-section subdetails">
+                    <summary class="subdetails-summary">
+                        <span>{{ tx.data.file_name }} / v{{ tx.data.version }}</span>
+                        <span class="summary-line">
+                            {{ tx.data.readable_time|datetime_display }} / {{ (tx.data.file_size / 1024)|round(1) }} KB /
+                            {% if tx.data.status == 'APPROVED' %}
+                            已通过
+                            {% elif tx.data.status == 'REJECTED' %}
+                            已拒绝
+                            {% else %}
+                            待审批
+                            {% endif %}
+                        </span>
+                    </summary>
+                    <div class="subdetails-body stack-tight">
+                        <div class="row">
+                            <span class="summary-line">文件哈希：<span class="mono">{{ tx.data.file_hash }}</span></span>
+                            <span class="summary-line">{% if tx.data.is_on_chain %}已上链{% else %}未上链{% endif %}</span>
+                        </div>
+                        <div class="row">
+                            <a href="{{ auth_url('main.download_research_file', file_hash=tx.data.file_hash) }}" class="btn btn-primary">下载</a>
+                            <form action="{{ auth_url('main.modify_research', file_hash=tx.data.file_hash) }}" method="POST" enctype="multipart/form-data" class="inline-action-form">
+                                <input type="file" name="file" required>
+                                <button type="submit" class="btn">上传新版本</button>
+                            </form>
+                        </div>
+                                                {% if tx.data.is_on_chain and tx.data.status == 'APPROVED' %}
+<form action="{{ auth_url('main.share_research', file_hash=tx.data.file_hash) }}" method="POST" class="row" style="align-items: flex-end;">
+                            <div style="flex: 1 1 220px;">
+                                <label>共享对象</label>
+                                <div class="share-target-tools">
+                                    <label class="checkbox-inline">
+                                        <input type="checkbox" class="share-select-all" data-target-id="share-targets-{{ tx.data.file_hash[:12] }}">
+                                        全选
+                                    </label>
+                                    <span class="share-target-hint">支持单独选择 1 人，也支持按住 Ctrl 或 Shift 多选。</span>
+                                </div>
+                                <select id="share-targets-{{ tx.data.file_hash[:12] }}" name="target_names" class="share-target-select" multiple size="6" {% if share_targets %}required{% else %}disabled{% endif %}>
+                                    {% for user in share_targets %}
+                                    <option value="{{ user.name }}">{{ user.name }}（{{ user.role|role_label }}{% if user.student_id %} / {{ user.student_id }}{% endif %}）</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div style="flex: 1 1 260px;">
+                                <label>共享说明</label>
+                                <input type="text" name="detail" placeholder="例如：请协助审阅或共同研究">
+                            </div>
+                            <div>
+                                <button type="submit" class="btn btn-success">共享</button>
+                            </div>
+                        </form>
+                        {% else %}
+                        <div class="summary-line">审核通过并完成上链后才可共享。</div>
+                        {% endif %}
+
+                        <details id="research-log-{{ tx.data.file_hash[:12] }}" class="student-section subdetails" open>
+                            <summary class="subdetails-summary">
+                                <span>操作日志</span>
+                                <span class="summary-line">{{ research_logs_map.get(tx.data.file_hash, [])|length }} 条</span>
+                            </summary>
+                            <div class="subdetails-body">
+                                {% set logs = research_logs_map.get(tx.data.file_hash, []) %}
+                                {% if logs %}
+                                <div class="scroll-area compact-scroll-area">
+                                    <div class="stack-tight">
+                                        {% for log in logs %}
+                                        <div class="activity-log-card">
+                                            <div class="row" style="justify-content: space-between;">
+                                                <strong>{{ log.data.operation }}</strong>
+                                                <span class="summary-line">{{ log.data.readable_time|datetime_display }}</span>
+                                            </div>
+                                            <div class="summary-line">操作人：{{ log.data.actor_name }}（{{ log.data.actor_role|role_label }}）</div>
+                                            <div class="summary-line">目标对象：{{ log.data.target_name or '-' }}</div>
+                                            <div class="summary-line">说明：{{ log.data.detail or '-' }}</div>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                {% else %}
+                                <p class="empty-state">暂无操作日志。</p>
+                                {% endif %}
+                            </div>
+                        </details>
+                    </div>
+                </details>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="empty-state">暂无科研成果记录。</p>
+            {% endif %}
+        </div>
+    </details>
+</div>
+
+<div class="panel">
+    <details id="shared-research-details">
+        <summary class="details-summary">共享给我的成果（{{ shared_research|length }} 条）</summary>
+        <div style="margin-top: 0.6rem;">
+            {% if shared_research %}
+            <div class="table-wrap scroll-area">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>作者</th>
+                            <th>文件</th>
+                            <th>版本</th>
+                            <th>状态</th>
+                            <th>上传时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tx in shared_research %}
+                        <tr>
+                            <td>{{ tx.data.author }}</td>
+                            <td>{{ tx.data.file_name }}</td>
+                            <td>v{{ tx.data.version }}</td>
+                            <td>
+                                <span class="status-tag neutral">{{ tx.data.status }}</span>
+                            </td>
+                            <td>{{ tx.data.readable_time|datetime_display }}</td>
+                            <td>
+                                <a href="{{ auth_url('main.download_research_file', file_hash=tx.data.file_hash) }}" class="btn btn-primary" style="padding: 0.35rem 0.6rem;">下载</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty-state">暂无共享给你的成果。</p>
+            {% endif %}
+        </div>
+    </details>
+</div>
+
+<div class="panel">
+    <details id="activity-details">
+        <summary class="details-summary">科研活动日志（{{ research_logs|length }} 条）</summary>
+        <div style="margin-top: 0.6rem;">
+            {% if research_logs %}
+            <div class="table-wrap scroll-area">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>时间</th>
+                            <th>文件</th>
+                            <th>操作</th>
+                            <th>操作人</th>
+                            <th>目标对象</th>
+                            <th>说明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in research_logs %}
+                        <tr>
+                            <td>{{ log.data.readable_time|datetime_display }}</td>
+                            <td>{{ log.data.file_name }}</td>
+                            <td><span class="status-tag neutral">{{ log.data.operation }}</span></td>
+                            <td>{{ log.data.actor_name }}</td>
+                            <td>{{ log.data.target_name or '-' }}</td>
+                            <td>{{ log.data.detail or '-' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="empty-state">暂无科研活动日志。</p>
+            {% endif %}
+        </div>
+    </details>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function pad(value) {
+    return String(value).padStart(2, '0');
+}
+
+function updateClock() {
+    const now = new Date();
+    const formattedDate = now.getFullYear() + '年' +
+        pad(now.getMonth() + 1) + '月' +
+        pad(now.getDate()) + '日';
+    const formattedTime = pad(now.getHours()) + ':' + pad(now.getMinutes());
+
+    document.getElementById('time').textContent = formattedTime;
+    document.getElementById('date').textContent = formattedDate;
+}
+
+function formatPickerText(value, mode) {
+    if (!value) {
+        return '';
+    }
+
+    const normalized = value.replace('T', ' ');
+    const parts = normalized.split(' ');
+    const dateParts = parts[0].split('-');
+    if (dateParts.length !== 3) {
+        return normalized;
+    }
+
+    const dateText = dateParts[0] + '年' + dateParts[1] + '月' + dateParts[2] + '日';
+    if (mode === 'date' || parts.length !== 2) {
+        return dateText;
+    }
+    return dateText + ' ' + parts[1];
+}
+
+function syncPickerDisplay(input) {
+    const shell = input.closest('.picker-shell');
+    if (!shell) {
+        return;
+    }
+
+    const display = shell.querySelector('.picker-display');
+    if (!display) {
+        return;
+    }
+
+    const pickerMode = input.dataset.pickerMode || 'datetime';
+    display.textContent = input.value
+        ? formatPickerText(input.value, pickerMode)
+        : display.dataset.emptyText;
+    display.classList.toggle('is-empty', !input.value);
+}
+
+setInterval(updateClock, 1000);
+updateClock();
+
+document.querySelectorAll('details[id]').forEach(function(d) {
+    const saved = localStorage.getItem(d.id);
+    if (saved === 'true') {
+        d.setAttribute('open', '');
+    } else if (saved === 'false') {
+        d.removeAttribute('open');
+    }
+    d.addEventListener('toggle', function() {
+        localStorage.setItem(d.id, d.open);
+    });
+});
+
+document.querySelectorAll('.picker-native').forEach(function(input) {
+    syncPickerDisplay(input);
+    input.addEventListener('input', function() {
+        syncPickerDisplay(input);
+    });
+    input.addEventListener('change', function() {
+        syncPickerDisplay(input);
+    });
+});
+
+function syncShareSelectAll(checkbox) {
+    const select = document.getElementById(checkbox.dataset.targetId);
+    if (!select) {
+        return;
+    }
+    const enabledOptions = Array.from(select.options).filter(function(option) {
+        return !option.disabled;
+    });
+    const selectedCount = enabledOptions.filter(function(option) {
+        return option.selected;
+    }).length;
+    checkbox.checked = enabledOptions.length > 0 && selectedCount === enabledOptions.length;
+}
+
+document.querySelectorAll('.share-select-all').forEach(function(checkbox) {
+    const select = document.getElementById(checkbox.dataset.targetId);
+    if (!select) {
+        return;
+    }
+
+    syncShareSelectAll(checkbox);
+
+    checkbox.addEventListener('change', function() {
+        Array.from(select.options).forEach(function(option) {
+            if (!option.disabled) {
+                option.selected = checkbox.checked;
+            }
+        });
+    });
+
+    select.addEventListener('change', function() {
+        syncShareSelectAll(checkbox);
+    });
+});
+
+document.querySelectorAll('form[data-attendance-form]').forEach(function(form) {
+    form.addEventListener('submit', async function(event) {
+        event.preventDefault();
+
+        const submitButton = form.querySelector("button[type='submit']");
+        if (submitButton) {
+            submitButton.disabled = true;
+        }
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin'
+            });
+            window.location.replace(response.url || window.location.href);
+        } catch (error) {
+            if (submitButton) {
+                submitButton.disabled = false;
+            }
+            window.alert('操作失败，请稍后重试。');
+        }
+    });
+});
+
+const reviewStorageKey = 'student-review-dismissed:' + {{ current_user.get('public_key')|tojson }};
+
+function loadDismissedReviewIds() {
+    try {
+        const raw = localStorage.getItem(reviewStorageKey);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch (error) {
+        return new Set();
+    }
+}
+
+function saveDismissedReviewIds(ids) {
+    localStorage.setItem(reviewStorageKey, JSON.stringify(Array.from(ids)));
+}
+
+function expandReviewTarget(target) {
+    if (!target) {
+        return;
+    }
+
+    if (target.tagName && target.tagName.toLowerCase() === 'details') {
+        target.open = true;
+    }
+
+    let parent = target.parentElement;
+    while (parent) {
+        if (parent.tagName && parent.tagName.toLowerCase() === 'details') {
+            parent.open = true;
+        }
+        parent = parent.parentElement;
+    }
+}
+
+function focusReviewTarget(targetId) {
+    if (!targetId) {
+        return false;
+    }
+
+    const target = document.getElementById(targetId);
+    if (!target) {
+        return false;
+    }
+
+    expandReviewTarget(target);
+    target.classList.remove('review-focus-target');
+    void target.offsetWidth;
+    target.classList.add('review-focus-target');
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(function() {
+        target.classList.remove('review-focus-target');
+    }, 2200);
+    return true;
+}
+
+function updateReviewBannerState() {
+    const banner = document.querySelector('[data-review-banner]');
+    if (!banner) {
+        return;
+    }
+
+    const items = Array.from(banner.querySelectorAll('.js-review-item'));
+    const visibleItems = items.filter(function(item) {
+        return !item.hidden;
+    });
+
+    const badge = banner.querySelector('[data-review-badge]');
+    if (badge) {
+        badge.textContent = visibleItems.length + ' 条更新';
+    }
+
+    banner.hidden = visibleItems.length === 0;
+}
+
+const dismissedReviewIds = loadDismissedReviewIds();
+
+document.querySelectorAll('.js-review-item').forEach(function(item) {
+    if (dismissedReviewIds.has(item.dataset.reminderId)) {
+        item.hidden = true;
+    }
+});
+
+document.querySelectorAll('.js-review-handle').forEach(function(button) {
+    button.addEventListener('click', function() {
+        const item = button.closest('.js-review-item');
+        if (!item) {
+            return;
+        }
+
+        const reminderId = item.dataset.reminderId;
+        if (reminderId) {
+            dismissedReviewIds.add(reminderId);
+            saveDismissedReviewIds(dismissedReviewIds);
+        }
+
+        item.hidden = true;
+        updateReviewBannerState();
+
+        const openTargets = (item.dataset.openTargets || '')
+            .split(',')
+            .map(function(value) { return value.trim(); })
+            .filter(Boolean);
+
+        openTargets.forEach(function(targetId) {
+            const target = document.getElementById(targetId);
+            if (target) {
+                expandReviewTarget(target);
+            }
+        });
+
+        if (!focusReviewTarget(item.dataset.focusTarget) && openTargets.length) {
+            focusReviewTarget(openTargets[openTargets.length - 1]);
+        }
+    });
+});
+
+updateReviewBannerState();
+</script>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="login-shell">
+    <div class="login-panel">
+        <div class="login-hero">
+            <div class="login-kicker">LabChain</div>
+            <h1 class="login-title">系统登录</h1>
+            <p class="login-subtitle">使用私钥完成身份验证。演示账号支持一键填入私钥，你确认后再手动登录。</p>
+        </div>
+
+        <form method="POST" action="{{ auth_url('main.login') }}" autocomplete="off" class="login-form">
+            <div class="form-group">
+                <label for="private_key">私钥</label>
+                <div class="login-input-row">
+                    <input type="password" id="private_key" name="private_key" required placeholder="请输入您的私钥" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false">
+                    <button type="button" class="btn login-toggle-btn" onclick="toggleKey(event)">显示</button>
+                </div>
+                <div id="selected-demo" class="login-selected">当前未选择演示账号</div>
+            </div>
+
+            <button type="submit" class="btn btn-primary login-submit-btn">使用私钥登录</button>
+        </form>
+
+        <div class="login-link-row">
+            <a href="{{ auth_url('main.register') }}">没有账号，去注册</a>
+        </div>
+    </div>
+
+    <div class="login-demo-panel">
+        <div class="login-demo-head">
+            <h2>演示账号</h2>
+            <p>点击后会把对应私钥填入上方输入框，不会直接提交。</p>
+        </div>
+
+        <div class="scroll-area login-demo-scroll">
+            <div class="stack">
+                {% for cred in demo_credentials %}
+                <button
+                    type="button"
+                    class="login-demo-card"
+                    onclick="fillKey('{{ cred.private_key }}', '{{ cred.name|e }}', '{{ (cred.role|role_label ~ ((' / ' ~ cred.student_id) if cred.student_id else ''))|e }}')"
+                >
+                    <span class="login-demo-main">
+                        <strong>{{ cred.name }}</strong>
+                        <span class="muted">{{ cred.role|role_label }}{% if cred.student_id %} / {{ cred.student_id }}{% endif %}</span>
+                    </span>
+                    <span class="login-demo-action">填入私钥</span>
+                </button>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function fillKey(key, name, meta) {
+    const input = document.getElementById('private_key');
+    const selected = document.getElementById('selected-demo');
+    input.value = key;
+    if (selected) {
+        selected.textContent = '当前已填入：' + name + '（' + meta + '）';
+    }
+    input.focus();
+    input.select();
+}
+
+function toggleKey(event) {
+    const input = document.getElementById('private_key');
+    const button = event.currentTarget;
+    const showing = input.type === 'text';
+    input.type = showing ? 'password' : 'text';
+    button.textContent = showing ? '显示' : '隐藏';
+    input.focus();
+}
+</script>
+{% endblock %}

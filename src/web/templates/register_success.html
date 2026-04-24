@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="panel" style="max-width: 560px; margin: 2.25rem auto;">
+    <h1 class="page-title" style="text-align: center; color: var(--success);">注册成功</h1>
+    <p class="page-subtitle" style="text-align: center; margin-top: 0;">{{ name }}（{{ role|role_label }}）的账号已创建。</p>
+
+    <div class="alert alert-success">
+        请妥善保存下面的私钥，后续登录需要使用。
+    </div>
+
+    <div class="key-box">
+        <div class="form-group">
+            <label>公钥</label>
+            <input type="text" value="{{ public_key }}" readonly class="mono" onclick="this.select()">
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+            <label>私钥</label>
+            <input type="text" value="{{ private_key }}" readonly class="mono" onclick="this.select()">
+        </div>
+    </div>
+
+    <div style="margin-top: 1rem; text-align: center;">
+        <a href="{{ auth_url('main.login') }}" class="btn btn-primary" style="min-width: 160px;">前往登录</a>
+    </div>
+</div>
+{% endblock %}

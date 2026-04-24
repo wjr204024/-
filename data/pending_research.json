@@ -1,0 +1,42 @@
+{
+  "updated_at": "2026-04-22 16:39",
+  "records": [
+    {
+      "type": "RESEARCH",
+      "research_id": "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3",
+      "version": 2,
+      "parent_file_hash": "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3",
+      "operation_source": "MODIFY",
+      "author": "王同学",
+      "file_name": "科研成果.txt",
+      "storage_name": "1776847157249_d9d3b8d998dc_科研成果.txt",
+      "file_hash": "d9d3b8d998dc193ed2347b997f646799c4e688bd2bf06123719ddd142c65ca9b",
+      "file_size": 8,
+      "timestamp": 1776847157.2499535,
+      "readable_time": "2026-04-22 16:39",
+      "status": "PENDING",
+      "approver": "",
+      "comment": "",
+      "approval_time": "",
+      "sender_pubkey": "cb224ee92d6c1f9a7294b32a8adc7867a52276df174bf6c81f84e56d7d7536f7153aee953dda4a28472618e635b14e238d14f0c0ba2070b29a4849b1550f6c07",
+      "signature": "b6973310f91bdbc327bd307635864a9796e071aa4193dce2fd70efc3d53d9bf120cba6a34d8472f8006cfbacb48d550b2099b89622b52687678a0a006d774e43",
+      "signed_tx_data": {
+        "type": "RESEARCH",
+        "research_id": "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3",
+        "version": 2,
+        "parent_file_hash": "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3",
+        "operation_source": "MODIFY",
+        "author": "王同学",
+        "file_name": "科研成果.txt",
+        "storage_name": "1776847157249_d9d3b8d998dc_科研成果.txt",
+        "file_hash": "d9d3b8d998dc193ed2347b997f646799c4e688bd2bf06123719ddd142c65ca9b",
+        "file_size": 8,
+        "timestamp": 1776847157.2499535,
+        "readable_time": "2026-04-22 16:39",
+        "status": "PENDING"
+      },
+      "submit_actor_role": "student",
+      "is_on_chain": false
+    }
+  ]
+}

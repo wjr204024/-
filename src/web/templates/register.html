@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="panel" style="max-width: 500px; margin: 2.25rem auto;">
+    <h1 class="page-title" style="text-align: center;">用户注册</h1>
+    <p class="page-subtitle" style="text-align: center; margin-top: 0;">注册后系统会生成一组密钥，请妥善保存私钥。</p>
+
+    <form method="POST" action="{{ auth_url('main.register') }}">
+        <div class="form-group">
+            <label for="name">姓名</label>
+            <input type="text" id="name" name="name" required placeholder="请输入您的姓名">
+        </div>
+
+        <div class="form-group">
+            <label for="role">角色</label>
+            <select id="role" name="role" onchange="toggleStudentFields()">
+                <option value="student">学生</option>
+                <option value="teacher">教师</option>
+            </select>
+        </div>
+
+        <div class="form-group" id="student-id-group">
+            <label for="student_id">学号</label>
+            <input
+                type="text"
+                id="student_id"
+                name="student_id"
+                placeholder="学生需填写 {{ student_id_length }} 位学号"
+                maxlength="{{ student_id_length }}"
+                minlength="{{ student_id_length }}"
+                pattern="\d{11}"
+                inputmode="numeric">
+        </div>
+
+        <div class="form-group" id="teacher-group">
+            <label for="teacher_public_key">指导教师</label>
+            <select id="teacher_public_key" name="teacher_public_key">
+                <option value="">请选择指导教师</option>
+                {% for teacher in teacher_users %}
+                <option
+                    value="{{ teacher.public_key }}"
+                    {% if default_teacher_public_key and teacher.public_key == default_teacher_public_key %}selected{% endif %}>
+                    {{ teacher.name }}
+                </option>
+                {% endfor %}
+            </select>
+            {% if not teacher_users %}
+            <p class="summary-line" style="margin-top: 0.45rem;">当前还没有教师账号，请先注册教师。</p>
+            {% endif %}
+        </div>
+
+        <button type="submit" class="btn btn-success" style="width: 100%;">注册</button>
+    </form>
+
+    <div style="margin-top: 1.25rem; text-align: center;">
+        <a href="{{ auth_url('main.login') }}">已有账号，返回登录</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleStudentFields() {
+    var role = document.getElementById('role').value;
+    var isStudent = role === 'student';
+
+    var studentIdGroup = document.getElementById('student-id-group');
+    var studentIdInput = document.getElementById('student_id');
+    studentIdGroup.style.display = isStudent ? 'block' : 'none';
+    studentIdInput.required = isStudent;
+    if (!isStudent) {
+        studentIdInput.value = '';
+    }
+
+    var teacherGroup = document.getElementById('teacher-group');
+    var teacherSelect = document.getElementById('teacher_public_key');
+    teacherGroup.style.display = isStudent ? 'block' : 'none';
+    teacherSelect.required = isStudent && teacherSelect.options.length > 1;
+    if (!isStudent) {
+        teacherSelect.value = '';
+    }
+}
+
+toggleStudentFields();
+</script>
+{% endblock %}

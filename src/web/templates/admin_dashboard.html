@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="panel">
+    <h1 class="page-title">管理员工作台</h1>
+    <p class="page-subtitle">当前用户：{{ current_user.get('name') }}。这里可以查看链上状态，并完成系统用户的新增、查询、编辑和删除管理。</p>
+
+    <div class="stats-grid">
+        <div class="metric">
+            <div class="metric-value">{{ chain_info.chain_length }}</div>
+            <div class="metric-label">区块高度</div>
+        </div>
+        <div class="metric">
+            <div class="metric-value">{{ chain_info.pending_transactions }}</div>
+            <div class="metric-label">待打包交易</div>
+        </div>
+        <div class="metric">
+            <div class="metric-value">{{ chain_info.difficulty }}</div>
+            <div class="metric-label">挖矿难度</div>
+        </div>
+        <div class="metric">
+            <div class="metric-value">{{ users|length }}</div>
+            <div class="metric-label">注册用户数</div>
+        </div>
+    </div>
+
+    <div style="margin-top: 1rem;">
+        <p class="summary-line">
+            链状态：
+            {% if chain_info.is_valid %}
+            <span class="status-tag success">校验通过</span>
+            {% else %}
+            <span class="status-tag danger">校验失败</span>
+            {% endif %}
+        </p>
+        <p class="summary-line">校验结果：{{ chain_info.validation_message }}</p>
+        <p class="summary-line">
+            最新区块：
+            {% if chain_info.latest_block_index is not none %}
+            #{{ chain_info.latest_block_index }}
+            {% else %}
+            暂无区块
+            {% endif %}
+        </p>
+        <p class="summary-line">
+            最新区块哈希：
+            {% if chain_info.latest_block_hash %}
+            <span class="mono">{{ chain_info.latest_block_hash }}</span>
+            {% else %}
+            暂无数据
+            {% endif %}
+        </p>
+    </div>
+</div>
+
+<div class="admin-grid">
+    <details id="admin-user-manage-section" class="panel admin-section" open>
+        <summary class="subdetails-summary admin-section-summary">
+            <h2>用户管理</h2>
+            <span class="status-tag neutral">{{ filtered_user_count }} / {{ users|length }} 人</span>
+        </summary>
+
+        <div class="admin-section-body stack">
+            {% if created_user %}
+            <div class="panel" style="padding: 1rem;">
+                <div class="admin-panel-head">
+                    <h3>最新创建账号</h3>
+                    <form method="POST" action="{{ auth_url('main.admin_clear_created_user') }}">
+                        <button type="submit" class="btn">关闭</button>
+                    </form>
+                </div>
+                <div class="admin-block-info-grid">
+                    <div class="key-box">
+                        <div class="metric-label">姓名 / 角色</div>
+                        <div><strong>{{ created_user.name }}</strong> / {{ created_user.role|role_label }}</div>
+                    </div>
+                    <div class="key-box">
+                        <div class="metric-label">学号</div>
+                        <div>{{ created_user.student_id or '-' }}</div>
+                    </div>
+                    <div class="key-box">
+                        <div class="metric-label">公钥</div>
+                        <div class="mono admin-hash">{{ created_user.public_key }}</div>
+                    </div>
+                    <div class="key-box">
+                        <div class="metric-label">私钥</div>
+                        <div class="mono admin-hash">{{ created_user.private_key }}</div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="panel" style="padding: 1rem;">
+                <div class="admin-panel-head">
+                    <h3>新增用户</h3>
+                    <span class="status-tag neutral">管理员创建</span>
+                </div>
+                <form method="POST" action="{{ auth_url('main.admin_create_user') }}" class="stack-tight" data-user-form>
+                    <div class="row">
+                        <div class="form-group" style="flex: 1 1 220px; margin: 0;">
+                            <label>姓名</label>
+                            <input type="text" name="name" required placeholder="请输入姓名">
+                        </div>
+                        <div class="form-group" style="flex: 0 0 180px; margin: 0;">
+                            <label>角色</label>
+                            <select name="role" class="user-role-select" onchange="toggleUserForm(this)">
+                                <option value="student">学生</option>
+                                <option value="teacher">教师</option>
+                                <option value="admin">管理员</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row student-only-fields">
+                        <div class="form-group" style="flex: 1 1 220px; margin: 0;">
+                            <label>学号</label>
+                                <input
+                                    type="text"
+                                    name="student_id"
+                                    maxlength="{{ student_id_length }}"
+                                    minlength="{{ student_id_length }}"
+                                    pattern="\d{11}"
+                                    inputmode="numeric"
+                                    placeholder="请输入 {{ student_id_length }} 位学号">
+                        </div>
+                        <div class="form-group" style="flex: 1 1 240px; margin: 0;">
+                            <label>指导教师</label>
+                            <select name="teacher_public_key" class="teacher-select">
+                                <option value="">请选择指导教师</option>
+                                {% for teacher in teacher_users %}
+                                <option value="{{ teacher.public_key }}">{{ teacher.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    
+                    <div class="row">
+                        <button type="submit" class="btn btn-success">创建用户</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="panel" style="padding: 1rem;">
+                <div class="admin-panel-head">
+                    <h3>用户筛选</h3>
+                    <span class="summary-line">按姓名、角色、学号或公钥检索</span>
+                </div>
+                <form method="GET" action="{{ auth_url('main.admin_dashboard') }}" class="row">
+                    <input type="hidden" name="auth_token" value="{{ current_auth_token }}">
+                    <input type="hidden" name="block_keyword" value="{{ block_keyword }}">
+                    <input type="hidden" name="block_field" value="{{ block_field }}">
+                    <input type="text" name="keyword" value="{{ search_keyword }}" placeholder="姓名 / 角色 / 学号 / 公钥" style="flex: 1 1 260px;">
+                    <select name="role" style="flex: 0 0 180px;">
+                        <option value="">全部角色</option>
+                        <option value="admin" {% if role_filter == 'admin' %}selected{% endif %}>管理员</option>
+                        <option value="teacher" {% if role_filter == 'teacher' %}selected{% endif %}>教师</option>
+                        <option value="student" {% if role_filter == 'student' %}selected{% endif %}>学生</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">查询</button>
+                    {% if search_keyword or role_filter %}
+                    <a href="{{ auth_url('main.admin_dashboard', block_keyword=block_keyword, block_field=block_field) }}" class="btn">重置</a>
+                    {% endif %}
+                </form>
+            </div>
+
+            <div class="stack">
+                {% for row in user_rows %}
+                {% set user = row.user %}
+                {% set stats = row.stats %}
+                <details id="admin-user-{{ user.public_key[:12] }}" class="admin-block-card" {% if loop.first %}open{% endif %}>
+                    <summary class="details-summary admin-block-summary">
+                        <div class="admin-block-title">
+                            {{ user.name }}
+                            <span class="status-tag neutral" style="margin-left: 0.5rem;">{{ user.role|role_label }}</span>
+                        </div>
+                        <span class="admin-block-meta">
+                            学号 {{ user.student_id or '-' }} / 公钥 {{ user.public_key[:16] }}...
+                        </span>
+                    </summary>
+
+                    <div class="admin-block-body stack-tight">
+                        <div class="admin-block-info-grid">
+                            <div class="key-box">
+                                <div class="metric-label">指导教师</div>
+                                <div>
+                                    {% if user.role == 'student' %}
+                                        {% set teacher = teacher_users|selectattr('public_key', 'equalto', user.teacher_public_key)|list|first %}
+                                        {{ teacher.name if teacher else '-' }}
+                                    {% else %}
+                                    -
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="key-box">
+                                <div class="metric-label">考勤记录</div>
+                                <div>{{ stats.attendance_count }}</div>
+                            </div>
+                            <div class="key-box">
+                                <div class="metric-label">请假记录</div>
+                                <div>{{ stats.leave_count }}</div>
+                            </div>
+                            <div class="key-box">
+                                <div class="metric-label">科研记录</div>
+                                <div>{{ stats.research_count }}</div>
+                            </div>
+                            <div class="key-box">
+                                <div class="metric-label">共享到该用户</div>
+                                <div>{{ stats.shared_to_user_count }}</div>
+                            </div>
+                            <div class="key-box">
+                                <div class="metric-label">指导学生数</div>
+                                <div>{{ stats.guided_students_count }}</div>
+                            </div>
+                        </div>
+
+                        <div class="key-box">
+                            <div class="metric-label">完整公钥</div>
+                            <div class="mono admin-hash">{{ user.public_key }}</div>
+                        </div>
+
+                        <div class="student-module-body">
+                            <div class="student-section" style="padding: 1rem;">
+                                <h3 style="margin-top: 0;">编辑用户</h3>
+                                <form method="POST" action="{{ auth_url('main.admin_update_user', public_key=user.public_key) }}" class="stack-tight" data-user-form>
+                                    <div class="row">
+                                        <div class="form-group" style="flex: 1 1 220px; margin: 0;">
+                                            <label>姓名</label>
+                                            <input type="text" name="name" value="{{ user.name }}" required>
+                                        </div>
+                                        <div class="form-group" style="flex: 0 0 180px; margin: 0;">
+                                            <label>角色</label>
+                                            <select name="role" class="user-role-select" onchange="toggleUserForm(this)">
+                                                {% for role_option in row.role_options %}
+                                                <option value="{{ role_option }}" {% if user.role == role_option %}selected{% endif %}>
+                                                    {{ role_option|role_label }}
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="row student-only-fields">
+                                        <div class="form-group" style="flex: 1 1 220px; margin: 0;">
+                                            <label>学号</label>
+                                            <input
+                                                type="text"
+                                                name="student_id"
+                                                value="{{ user.student_id or '' }}"
+                                                maxlength="{{ student_id_length }}"
+                                                minlength="{{ student_id_length }}"
+                                                pattern="\d{11}"
+                                                inputmode="numeric"
+                                                placeholder="请输入 {{ student_id_length }} 位学号">
+                                        </div>
+                                        <div class="form-group" style="flex: 1 1 240px; margin: 0;">
+                                            <label>指导教师</label>
+                                            <select name="teacher_public_key" class="teacher-select">
+                                                <option value="">请选择指导教师</option>
+                                                {% for teacher in row.teacher_options %}
+                                                <option value="{{ teacher.public_key }}" {% if user.teacher_public_key == teacher.public_key %}selected{% endif %}>
+                                                    {{ teacher.name }}
+                                                </option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="summary-line">
+                                        有历史考勤 / 请假 / 科研 / 共享记录的用户，会自动禁止危险字段修改；系统至少保留一名管理员。
+                                    </div>
+                                    <div class="row">
+                                        <button type="submit" class="btn btn-primary">保存修改</button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <div class="student-section" style="padding: 1rem;">
+                                <h3 style="margin-top: 0;">删除用户</h3>
+                                {% if row.can_delete %}
+                                <form method="POST" action="{{ auth_url('main.admin_delete_user', public_key=user.public_key) }}" onsubmit="return confirm('确认删除该用户吗？此操作不可恢复。');">
+                                    <button type="submit" class="btn btn-danger">删除用户</button>
+                                </form>
+                                {% else %}
+                                <button type="button" class="btn btn-danger" disabled>不可删除</button>
+                                <p class="summary-line" style="margin-top: 0.65rem;">原因：{{ row.delete_reason }}</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </details>
+                {% else %}
+                <div class="empty-state">当前没有符合筛选条件的用户。</div>
+                {% endfor %}
+            </div>
+        </div>
+    </details>
+
+    <details id="admin-chain-section" class="panel admin-section" open>
+        <summary class="subdetails-summary admin-section-summary">
+            <h2>全部区块记录</h2>
+            <span class="status-tag neutral">{{ filtered_block_count }} / {{ total_block_count }} 个区块</span>
+        </summary>
+
+        <div class="admin-section-body">
+            <div class="panel" style="padding: 1rem;">
+                <div class="admin-panel-head">
+                    <h3>区块查询</h3>
+                </div>
+                <form method="GET" action="{{ auth_url('main.admin_dashboard') }}" class="row">
+                    <input type="hidden" name="auth_token" value="{{ current_auth_token }}">
+                    <input type="hidden" name="keyword" value="{{ search_keyword }}">
+                    <input type="hidden" name="role" value="{{ role_filter }}">
+                    <select name="block_field" style="flex: 0 0 180px;">
+                        <option value="all" {% if block_field == 'all' %}selected{% endif %}>全部字段</option>
+                        <option value="index" {% if block_field == 'index' %}selected{% endif %}>区块索引</option>
+                        <option value="time" {% if block_field == 'time' %}selected{% endif %}>时间</option>
+                    </select>
+                    <input
+                        type="text"
+                        name="block_keyword"
+                        value="{{ block_keyword }}"
+                        placeholder="例如：12、2026-04-10"
+                        style="flex: 1 1 320px;"
+                    >
+                    <button type="submit" class="btn btn-primary">查询区块</button>
+                    {% if block_keyword %}
+                    <a href="{{ auth_url('main.admin_dashboard', keyword=search_keyword, role=role_filter) }}" class="btn">重置</a>
+                    {% endif %}
+                </form>
+            </div>
+
+            <div class="scroll-area admin-block-scroll">
+                <div class="stack">
+                    {% for block in chain_blocks %}
+                    <details id="admin-block-{{ block.index }}" class="admin-block-card" {% if loop.first %}open{% endif %}>
+                        <summary class="details-summary admin-block-summary">
+                            <span class="admin-block-title">区块 #{{ block.index }}</span>
+                            <span class="admin-block-meta">
+                                {{ block.timestamp|datetime_display }} / {{ block.transactions|length }} 条交易
+                            </span>
+                        </summary>
+
+                        <div class="admin-block-body">
+                            {% if block.operation_preview %}
+                            <div class="key-box" style="margin-bottom: 1rem;">
+                                <div class="metric-label">对应操作</div>
+                                <div>{{ block.operation_preview }}</div>
+                            </div>
+                            {% endif %}
+
+                            <div class="admin-block-info-grid">
+                                <div class="key-box">
+                                    <div class="metric-label">当前哈希</div>
+                                    <div class="mono admin-hash">{{ block.hash }}</div>
+                                </div>
+                                <div class="key-box">
+                                    <div class="metric-label">前一区块哈希</div>
+                                    <div class="mono admin-hash">{{ block.previous_hash }}</div>
+                                </div>
+                                <div class="key-box">
+                                    <div class="metric-label">Merkle Root</div>
+                                    <div class="mono admin-hash">{{ block.merkle_root }}</div>
+                                </div>
+                                <div class="key-box">
+                                    <div class="metric-label">Nonce</div>
+                                    <div class="mono">{{ block.nonce }}</div>
+                                </div>
+                            </div>
+
+                            <div class="admin-subpanel">
+                                <div class="admin-panel-head">
+                                    <h3>交易记录</h3>
+                                    <span class="status-tag neutral">{{ block.transactions|length }} 条</span>
+                                </div>
+
+                                <div class="scroll-area compact-scroll-area">
+                                    <div class="stack-tight">
+                                        {% for tx in block.transactions %}
+                                        <div class="admin-tx-card">
+                                            <div class="row" style="justify-content: space-between; align-items: flex-start;">
+                                                <strong>交易 {{ loop.index }}</strong>
+                                                <span class="status-tag neutral">{{ tx.get('display_type', tx.get('data', {}).get('type', 'UNKNOWN')) }}</span>
+                                            </div>
+                                            <p class="summary-line">对应操作：{{ tx.get('display_action', '未知操作') }}</p>
+                                            <p class="summary-line">发送方：<span class="mono">{{ tx.get('sender', '-') }}</span></p>
+                                            <p class="summary-line">交易类型：{{ tx.get('data', {}).get('type', 'UNKNOWN') }}</p>
+                                            <p class="summary-line">签名：<span class="mono">{{ tx.get('signature', '-') }}</span></p>
+                                            <p class="summary-line">交易时间：{{ tx.get('timestamp')|datetime_display }}</p>
+                                            <pre class="admin-json">{{ tx.get('data', {})|tojson(indent=2) }}</pre>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+                    {% else %}
+                    {% if block_keyword %}
+                    <div class="empty-state">未查询到符合条件的区块，请调整关键词后重试。</div>
+                    {% else %}
+                    <div class="empty-state">暂无区块记录。</div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </details>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleUserForm(roleSelect) {
+    var form = roleSelect.closest('[data-user-form]');
+    if (!form) {
+        return;
+    }
+
+    var isStudent = roleSelect.value === 'student';
+    var studentGroup = form.querySelector('.student-only-fields');
+    var studentIdInput = form.querySelector('input[name="student_id"]');
+    var teacherSelect = form.querySelector('.teacher-select');
+
+    if (studentGroup) {
+        studentGroup.style.display = isStudent ? 'flex' : 'none';
+    }
+    if (studentIdInput) {
+        studentIdInput.required = isStudent;
+        if (!isStudent) {
+            studentIdInput.value = '';
+        }
+    }
+    if (teacherSelect) {
+        teacherSelect.required = isStudent && teacherSelect.options.length > 1;
+        if (!isStudent) {
+            teacherSelect.value = '';
+        }
+    }
+}
+
+document.querySelectorAll('details[id="admin-user-manage-section"], details[id="admin-chain-section"], details[id^="admin-user-"], details[id^="admin-block-"]').forEach(function(section) {
+    var saved = localStorage.getItem(section.id);
+    if (saved === 'true') {
+        section.setAttribute('open', '');
+    } else if (saved === 'false') {
+        section.removeAttribute('open');
+    }
+
+    section.addEventListener('toggle', function() {
+        localStorage.setItem(section.id, section.open);
+    });
+});
+
+document.querySelectorAll('.user-role-select').forEach(function(roleSelect) {
+    toggleUserForm(roleSelect);
+});
+</script>
+{% endblock %}
